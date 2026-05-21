@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive MongoDB Shell Simulator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts Inter & Fira Code -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .code-font {
+            font-family: 'Fira Code', monospace;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col overflow-hidden">
+
+    <!-- Header/Navigation Bar -->
+    <header class="bg-slate-900 border-b border-slate-800 px-6 py-3 flex items-center justify-between z-10 flex-shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="bg-emerald-500/10 p-2 rounded-lg border border-emerald-500/30">
+                <svg class="w-6 h-6 text-emerald-400" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 2C11.5 2 10 5.5 10 9c0 4.5 3 7.5 3 11 0 1.5-.5 2-1 2s-1-.5-1-2c0-3.5 3-6.5 3-11 0-3.5-1.5-7-2-7zm-1.5.5c.3.5.7 1.2.9 2.1C10.6 6 10 8 10 10.5c0 3 2.5 5 2.5 7.5 0 1-.3 1.5-.7 1.5s-.7-.5-.7-1.5c0-2.5 2.5-4.5 2.5-7.5 0-2.5-.6-4.5-1.4-5.9-.2-.9-.4-1.6-.2-2.1z"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-bold text-base text-emerald-400 tracking-wide flex items-center gap-2">
+                    MongoDB <span class="text-xs bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 rounded-full font-semibold uppercase border border-emerald-500/30">Shell Sim</span>
+                </h1>
+                <p class="text-xs text-slate-400">Tulis sintaks MongoDB mongosh asli secara manual di sini!</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <!-- Download Database Backup -->
+            <button onclick="downloadDatabaseBackup()" class="bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-lg text-xs transition duration-200 flex items-center gap-1.5 font-medium">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                Ekspor Backup (.json)
+            </button>
+            <button onclick="resetDatabaseToDefault()" class="bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 px-3 py-1.5 rounded-lg text-xs transition duration-200 flex items-center gap-1.5 font-medium">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                Reset Database
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Layout -->
+    <main class="flex-1 flex overflow-hidden flex-col md:flex-row">
+        
+        <!-- Sidebar: Collections & Command Shortcuts -->
+        <aside class="w-full md:w-80 bg-slate-900/60 border-b md:border-b-0 md:border-r border-slate-800 flex flex-col flex-shrink-0">
+            <!-- Databases Info & Title -->
+            <div class="p-4 border-b border-slate-800 bg-slate-900 flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    Database: <span class="text-emerald-400">local_db</span>
+                </span>
+                <span class="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded border border-slate-700 font-mono">Active</span>
+            </div>
+
+            <!-- List of Collections -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-4">
+                <div>
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Daftar Koleksi (Collections)</h3>
+                    <div id="collections-list" class="space-y-1.5">
+                        <!-- Dynamic list of collections -->
+                    </div>
+                </div>
+
+                <!-- Syntax Shortcut Guide -->
+                <div class="border-t border-slate-800 pt-4">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Panduan Sintaks (Klik untuk salin)</h3>
+                    <div class="space-y-2">
+                        <button onclick="copyToShellInput('db.createCollection(\'mahasiswa\')')" class="w-full text-left bg-slate-950 hover:bg-slate-900 border border-slate-850 p-2 rounded text-[11px] font-mono text-slate-300 hover:text-emerald-400 transition block">
+                            <span class="text-amber-400">db.createCollection</span>("mahasiswa")
+                        </button>
+                        <button onclick="copyToShellInput('db.users.insertOne({ name: \&quot;Andi\&quot;, age: 22, city: \&quot;Jakarta\&quot; })')" class="w-full text-left bg-slate-950 hover:bg-slate-900 border border-slate-850 p-2 rounded text-[11px] font-mono text-slate-300 hover:text-emerald-400 transition block">
+                            <span class="text-amber-400">db.users.insertOne</span>({ name: "Andi", age: 22 })
+                        </button>
+                        <button onclick="copyToShellInput('db.users.updateOne({ name: \&quot;Budi Santoso\&quot; }, { $set: { age: 29 } })')" class="w-full text-left bg-slate-950 hover:bg-slate-900 border border-slate-850 p-2 rounded text-[11px] font-mono text-slate-300 hover:text-emerald-400 transition block">
+                            <span class="text-amber-400">db.users.updateOne</span>({ ... }, { $set: ... })
+                        </button>
+                        <button onclick="copyToShellInput('db.users.deleteOne({ name: \&quot;Andi Wijaya\&quot; })')" class="w-full text-left bg-slate-950 hover:bg-slate-900 border border-slate-850 p-2 rounded text-[11px] font-mono text-slate-300 hover:text-emerald-400 transition block">
+                            <span class="text-amber-400">db.users.deleteOne</span>({ name: "Andi" })
+                        </button>
+                        <button onclick="copyToShellInput('db.users.find({ age: { $gt: 20 } })')" class="w-full text-left bg-slate-950 hover:bg-slate-900 border border-slate-850 p-2 rounded text-[11px] font-mono text-slate-300 hover:text-emerald-400 transition block">
+                            <span class="text-amber-400">db.users.find</span>({ age: { $gt: 20 } })
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Left Sidebar Footer -->
+            <div class="p-4 bg-slate-900/80 border-t border-slate-800 text-[11px] text-slate-400">
+                Data tersimpan otomatis di <span class="text-emerald-400 font-semibold">LocalStorage</span> browser Anda.
+            </div>
+        </aside>
+
+        <!-- Center/Right Area: Split between Console & Document View -->
+        <section class="flex-1 flex flex-col overflow-hidden bg-slate-950">
+            
+            <!-- TOP WORKSPACE: Interactive Shell CLI -->
+            <div class="h-1/2 min-h-[220px] border-b border-slate-800 flex flex-col bg-black/90">
+                <div class="bg-slate-900/90 border-b border-slate-800 px-4 py-2 flex items-center justify-between text-xs flex-shrink-0">
+                    <span class="font-bold text-slate-400 font-mono flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        Interactive MongoDB Console (mongosh)
+                    </span>
+                    <button onclick="clearTerminalLogs()" class="text-slate-500 hover:text-slate-300 transition text-[11px]">Clear Console</button>
+                </div>
+
+                <!-- Console Output Log History -->
+                <div id="terminal-history" class="flex-1 p-4 overflow-y-auto font-mono text-xs space-y-2 leading-relaxed">
+                    <div class="text-slate-500">// Selamat datang di MongoDB Web Simulator v2.0</div>
+                    <div class="text-emerald-500">Koneksi lokal berhasil dibuat: mongodb://localhost:27017/local_db</div>
+                    <div class="text-slate-400">Gunakan sintaks shell asli seperti <code class="text-emerald-400 bg-slate-900 px-1 py-0.5 rounded">db.createCollection("nama")</code> atau <code class="text-emerald-400 bg-slate-900 px-1 py-0.5 rounded">db.users.insertOne({nama: "Andi"})</code>.</div>
+                </div>
+
+                <!-- Input Prompt Line Bar -->
+                <div class="bg-slate-950 border-t border-slate-850 px-4 py-3 flex items-center gap-2 flex-shrink-0">
+                    <span class="font-mono text-emerald-500 text-sm font-semibold select-none">local_db&gt;</span>
+                    <input id="terminal-input" type="text" placeholder="Tulis kueri db.collection.insertOne(...) lalu tekan Enter" class="flex-1 bg-transparent font-mono text-sm text-emerald-300 focus:outline-none placeholder-slate-600" autocomplete="off" spellcheck="false">
+                    <button onclick="executeShellFromInput()" class="bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold px-4 py-1.5 rounded-lg text-xs transition">Execute</button>
+                </div>
+            </div>
+
+            <!-- BOTTOM WORKSPACE: Document Explorer (Compass replica view) -->
+            <div class="h-1/2 flex flex-col overflow-hidden bg-slate-950/80">
+                <div class="bg-slate-900/85 px-4 py-2.5 border-b border-slate-800 flex justify-between items-center text-xs flex-shrink-0">
+                    <div class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                        <span class="font-bold text-slate-300">Live Collection Viewer: <span id="current-col-view-name" class="text-emerald-400 font-mono">users</span></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="flex bg-slate-950 p-0.5 rounded-lg border border-slate-800/80">
+                            <button id="btn-view-cards" onclick="setViewMode('cards')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition duration-150 bg-emerald-600 text-slate-950 shadow">
+                                Cards View
+                            </button>
+                            <button id="btn-view-json" onclick="setViewMode('json')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition duration-150 text-slate-400 hover:text-slate-200">
+                                JSON View
+                            </button>
+                        </div>
+                        
+                        <!-- Unduh JSON Button (Selalu tersedia) -->
+                        <button id="btn-download-col-json" onclick="downloadCollectionJSON()" class="bg-slate-900 hover:bg-slate-850 text-slate-300 border border-slate-800/80 px-2.5 py-1 rounded-md text-[11px] font-medium transition duration-150 flex items-center gap-1.5 hover:border-emerald-500/30">
+                            <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                            </svg>
+                            Unduh JSON
+                        </button>
+
+                        <button id="btn-copy-col-json" onclick="copyCollectionJSON()" class="hidden bg-slate-900 hover:bg-slate-850 text-slate-300 border border-slate-800/80 px-2.5 py-1 rounded-md text-[11px] font-medium transition duration-150 flex items-center gap-1.5 hover:border-emerald-500/30">
+                            <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                            Copy JSON
+                        </button>
+                        <span class="text-slate-500">|</span>
+                        <span class="text-slate-400">Documents: <span id="col-view-count" class="text-emerald-400 font-bold font-mono">0</span></span>
+                    </div>
+                </div>
+
+                <!-- Display Documents list -->
+                <div id="documents-grid-container" class="flex-1 overflow-y-auto p-4 space-y-3">
+                    <!-- Dynamic Document Cards go here -->
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Custom Reusable Confirmation Modal -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl max-w-md w-full p-6 shadow-2xl transform scale-95 transition-transform duration-300">
+            <h3 class="text-sm font-bold text-slate-100 flex items-center gap-2">
+                <svg class="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                Konfirmasi Tindakan
+            </h3>
+            <p id="confirm-modal-message" class="text-xs text-slate-400 mt-3 leading-relaxed">
+                Apakah Anda yakin ingin melakukan tindakan ini?
+            </p>
+            <div class="flex items-center justify-end gap-3 mt-6">
+                <button id="confirm-btn-cancel" class="px-4 py-2 bg-slate-800 hover:bg-slate-750 text-slate-300 rounded-lg text-xs font-semibold transition">
+                    Batal
+                </button>
+                <button id="confirm-btn-action" class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-slate-100 rounded-lg text-xs font-semibold transition">
+                    Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Alert Box System -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <!-- JavaScript Application Execution Engine -->
+    <script>
+        /* ------------------------------------------------------------- */
+        /* MOCK DATABASE ENGINE SETUP & LOCAL STORAGE PRESET DATA        */
+        /* ------------------------------------------------------------- */
+
+        let database = {};
+        let activeCollection = 'users';
+        let currentViewMode = 'cards'; // 'cards' or 'json'
+
+        // Initial default mock data if empty
+        const defaultDatabaseState = {
+            users: [
+                { _id: "60c72b2f9b1d8a23c4d5e6f1", name: "Budi Santoso", email: "budi@mail.com", age: 28, status: "active", address: { city: "Jakarta" } },
+                { _id: "60c72b2f9b1d8a23c4d5e6f2", name: "Siti Rahma", email: "siti@mail.com", age: 24, status: "active", address: { city: "Bandung" } },
+                { _id: "60c72b2f9b1d8a23c4d5e6f3", name: "Andi Wijaya", email: "andi@mail.com", age: 31, status: "inactive", address: { city: "Surabaya" } }
+            ],
+            products: [
+                { _id: "60c72b2f9b1d8a23c4d5e6fa", name: "Laptop ASUS Rog Gaming", category: "Electronics", price: 15500000, stock: 12 },
+                { _id: "60c72b2f9b1d8a23c4d5e6fb", name: "iPhone 15 Pro Max", category: "Electronics", price: 21000000, stock: 5 }
+            ]
+        };
+
+        // Custom Confirm Dialog State
+        let activeConfirmCallback = null;
+
+        // Application Lifecycles
+        window.onload = function() {
+            const storedDb = localStorage.getItem('simplimongo_db');
+            if (storedDb) {
+                try {
+                    database = JSON.parse(storedDb);
+                } catch (e) {
+                    database = JSON.parse(JSON.stringify(defaultDatabaseState));
+                }
+            } else {
+                database = JSON.parse(JSON.stringify(defaultDatabaseState));
+                saveDatabase();
+            }
+
+            renderCollections();
+            selectCollection(activeCollection);
+
+            // Add enter key handler to Terminal input
+            document.getElementById('terminal-input').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    executeShellFromInput();
+                }
+            });
+
+            // Initialize Custom Modal Event Listeners
+            document.getElementById('confirm-btn-cancel').addEventListener('click', closeConfirmModal);
+            document.getElementById('confirm-btn-action').addEventListener('click', () => {
+                if (activeConfirmCallback) {
+                    activeConfirmCallback();
+                }
+                closeConfirmModal();
+            });
+        };
+
+        function saveDatabase() {
+            localStorage.setItem('simplimongo_db', JSON.stringify(database));
+        }
+
+        /* ------------------------------------------------------------- */
+        /* CUSTOM REUSABLE MODAL & SYSTEM UTILS                          */
+        /* ------------------------------------------------------------- */
+        
+        function showCustomConfirm(message, actionCallback) {
+            const modal = document.getElementById('confirm-modal');
+            const msgEl = document.getElementById('confirm-modal-message');
+            msgEl.innerText = message;
+            
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modal.querySelector('div').classList.remove('scale-95');
+            }, 10);
+
+            activeConfirmCallback = actionCallback;
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('opacity-0');
+            modal.querySelector('div').classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                activeConfirmCallback = null;
+            }, 300);
+        }
+
+        function resetDatabaseToDefault() {
+            showCustomConfirm("Reset ulang seluruh database local_db? Semua koleksi dan dokumen kustom Anda akan dihapus secara permanen.", () => {
+                database = JSON.parse(JSON.stringify(defaultDatabaseState));
+                saveDatabase();
+                renderCollections();
+                selectCollection('users');
+                
+                // Clear console history & show message
+                const history = document.getElementById('terminal-history');
+                history.innerHTML = `<div class="text-rose-400 font-bold">// Database berhasil disetel ulang ke default!</div>`;
+                showToast("Database disetel ulang!", "info");
+            });
+        }
+
+        /* ------------------------------------------------------------- */
+        /* MONGODB OPERATOR COMPARATORS & HELPER ENGINES                 */
+        /* ------------------------------------------------------------- */
+        
+        function clone(obj) {
+            return JSON.parse(JSON.stringify(obj));
+        }
+
+        function generateId() {
+            const timestamp = Math.floor(new Date().getTime() / 1000).toString(16).padStart(8, '0');
+            const randomHex = Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
+            const counter = Math.floor(Math.random() * 16777215).toString(16).padStart(10, '0');
+            return timestamp + randomHex + counter;
+        }
+
+        // Helper: Recursive getter for dot-nested objects (e.g. "address.city")
+        function getNestedValue(obj, path) {
+            const parts = path.split('.');
+            let current = obj;
+            for (let part of parts) {
+                if (current === null || current === undefined) return undefined;
+                current = current[part];
+            }
+            return current;
+        }
+
+        // Helper: Recursive setter for dot-nested paths
+        function setNestedValue(obj, path, value) {
+            const parts = path.split('.');
+            let current = obj;
+            for (let i = 0; i < parts.length - 1; i++) {
+                const part = parts[i];
+                if (!current[part] || typeof current[part] !== 'object') {
+                    current[part] = {};
+                }
+                current = current[part];
+            }
+            current[parts[parts.length - 1]] = value;
+        }
+
+        // Matches filter rules on document
+        function matchesFilter(doc, filter) {
+            if (!filter || Object.keys(filter).length === 0) return true;
+
+            for (let key in filter) {
+                const val = filter[key];
+                const docVal = getNestedValue(doc, key);
+
+                if (val && typeof val === 'object' && !Array.isArray(val)) {
+                    for (let op in val) {
+                        const target = val[op];
+                        if (op === '$gt' && !(docVal > target)) return false;
+                        if (op === '$gte' && !(docVal >= target)) return false;
+                        if (op === '$lt' && !(docVal < target)) return false;
+                        if (op === '$lte' && !(docVal <= target)) return false;
+                        if (op === '$ne' && docVal === target) return false;
+                        if (op === '$in') {
+                            if (!Array.isArray(target) || !target.includes(docVal)) return false;
+                        }
+                        if (op === '$nin') {
+                            if (!Array.isArray(target) || target.includes(docVal)) return false;
+                        }
+                    }
+                } else {
+                    // Simple exact check
+                    if (docVal !== val) return false;
+                }
+            }
+            return true;
+        }
+
+        // Apply update rules modifications ($set, $inc, $unset)
+        function applyUpdateOperator(doc, updateSpec) {
+            if (!updateSpec) return;
+            
+            // If there are no $ operators, replace the whole doc except _id
+            const keys = Object.keys(updateSpec);
+            const hasOp = keys.some(k => k.startsWith('$'));
+
+            if (!hasOp) {
+                const docId = doc._id;
+                for (let k in doc) delete doc[k];
+                Object.assign(doc, updateSpec);
+                doc._id = docId;
+                return;
+            }
+
+            if (updateSpec.$set) {
+                for (let path in updateSpec.$set) {
+                    setNestedValue(doc, path, updateSpec.$set[path]);
+                }
+            }
+
+            if (updateSpec.$inc) {
+                for (let path in updateSpec.$inc) {
+                    const current = Number(getNestedValue(doc, path)) || 0;
+                    setNestedValue(doc, path, current + Number(updateSpec.$inc[path]));
+                }
+            }
+
+            if (updateSpec.$unset) {
+                for (let path in updateSpec.$unset) {
+                    const parts = path.split('.');
+                    let current = doc;
+                    for (let i = 0; i < parts.length - 1; i++) {
+                        current = current[parts[i]];
+                    }
+                    if (current) delete current[parts[parts.length - 1]];
+                }
+            }
+        }
+
+        /* ------------------------------------------------------------- */
+        /* MOCK MONGODB DATABASE CRUD LAYER                             */
+        /* ------------------------------------------------------------- */
+        
+        class MockCollection {
+            constructor(name) {
+                this.name = name;
+                if (!database[name]) {
+                    database[name] = [];
+                }
+            }
+
+            get data() {
+                return database[this.name] || [];
+            }
+
+            set data(arr) {
+                database[this.name] = arr;
+                saveDatabase();
+            }
+
+            find(filter = {}) {
+                const res = this.data.filter(doc => matchesFilter(doc, filter));
+                return Promise.resolve(clone(res));
+            }
+
+            insertOne(doc) {
+                if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
+                    return Promise.reject(new Error("Dokumen wajib berupa Objek"));
+                }
+                const target = clone(doc);
+                if (!target._id) {
+                    target._id = generateId();
+                }
+                this.data = [...this.data, target];
+                return Promise.resolve({ acknowledged: true, insertedId: target._id });
+            }
+
+            insertMany(docs) {
+                if (!Array.isArray(docs)) {
+                    return Promise.reject(new Error("Argumen harus berupa Array dari Dokumen Objek"));
+                }
+                const ids = [];
+                const prepared = docs.map(d => {
+                    const target = clone(d);
+                    if (!target._id) {
+                        target._id = generateId();
+                    }
+                    ids.push(target._id);
+                    return target;
+                });
+                this.data = [...this.data, ...prepared];
+                return Promise.resolve({ acknowledged: true, insertedCount: prepared.length, insertedIds: ids });
+            }
+
+            updateOne(filter, updateSpec) {
+                const arr = this.data;
+                const idx = arr.findIndex(doc => matchesFilter(doc, filter));
+                if (idx === -1) {
+                    return Promise.resolve({ matchedCount: 0, modifiedCount: 0 });
+                }
+                const updatedDoc = clone(arr[idx]);
+                applyUpdateOperator(updatedDoc, updateSpec);
+                
+                const updatedList = [...arr];
+                updatedList[idx] = updatedDoc;
+                this.data = updatedList;
+
+                return Promise.resolve({ matchedCount: 1, modifiedCount: 1 });
+            }
+
+            updateMany(filter, updateSpec) {
+                const arr = this.data;
+                let matched = 0;
+                let modified = 0;
+                const updatedList = arr.map(doc => {
+                    if (matchesFilter(doc, filter)) {
+                        const target = clone(doc);
+                        applyUpdateOperator(target, updateSpec);
+                        matched++;
+                        modified++;
+                        return target;
+                    }
+                    return doc;
+                });
+                this.data = updatedList;
+                return Promise.resolve({ matchedCount: matched, modifiedCount: modified });
+            }
+
+            deleteOne(filter) {
+                const arr = this.data;
+                const idx = arr.findIndex(doc => matchesFilter(doc, filter));
+                if (idx === -1) {
+                    return Promise.resolve({ deletedCount: 0 });
+                }
+                const updatedList = [...arr];
+                updatedList.splice(idx, 1);
+                this.data = updatedList;
+                return Promise.resolve({ deletedCount: 1 });
+            }
+
+            deleteMany(filter) {
+                const arr = this.data;
+                const originalLength = arr.length;
+                const filtered = arr.filter(doc => !matchesFilter(doc, filter));
+                this.data = filtered;
+                return Promise.resolve({ deletedCount: originalLength - filtered.length });
+            }
+        }
+
+        /* ------------------------------------------------------------- */
+        /* MONGOSH SYNTAX PARSER & SHELL EXECUTION ENGINE                */
+        /* ------------------------------------------------------------- */
+
+        function parseAndExecute(commandStr) {
+            commandStr = commandStr.trim();
+            if (!commandStr) return Promise.reject(new Error("Perintah kosong"));
+
+            // Remove trailing semicolon if exists
+            if (commandStr.endsWith(';')) {
+                commandStr = commandStr.slice(0, -1).trim();
+            }
+
+            // 1. Match: db.createCollection("name")
+            const createColMatch = commandStr.match(/^db\.createCollection\s*\(\s*['"`]([a-zA-Z0-9_-]+)['"`]\s*\)$/);
+            if (createColMatch) {
+                const name = createColMatch[1];
+                if (database[name]) {
+                    return Promise.reject(new Error(`Koleksi '${name}' sudah ada di database.`));
+                }
+                database[name] = [];
+                saveDatabase();
+                return Promise.resolve({
+                    command: commandStr,
+                    type: 'meta',
+                    message: `{ ok: 1, note: "Collection '${name}' created successfully" }`,
+                    activeCol: name
+                });
+            }
+
+            // 2. Match: db.collection.drop()
+            const dropColMatch = commandStr.match(/^db\.([a-zA-Z0-9_-]+)\.drop\s*\(\s*\)$/);
+            if (dropColMatch) {
+                const name = dropColMatch[1];
+                if (!database[name]) {
+                    return Promise.reject(new Error(`Koleksi '${name}' tidak ditemukan.`));
+                }
+                delete database[name];
+                saveDatabase();
+                return Promise.resolve({
+                    command: commandStr,
+                    type: 'meta',
+                    message: "true",
+                    activeCol: Object.keys(database)[0] || ''
+                });
+            }
+
+            // 3. Match: show collections / show dbs
+            if (commandStr === "show collections" || commandStr === "show cols") {
+                const list = Object.keys(database).map(c => `- ${c}`).join('\n');
+                return Promise.resolve({
+                    command: commandStr,
+                    type: 'info',
+                    message: list || "Belum ada koleksi data."
+                });
+            }
+
+            // 4. Match main CRUD: db.collection.method(arguments)
+            const mainMatch = commandStr.match(/^db\.([a-zA-Z0-9_-]+)\.([a-zA-Z0-9]+)\s*\((.*)\)$/s);
+            if (!mainMatch) {
+                return Promise.reject(new Error("Sintaks salah. Format wajib: db.collection.method(...)"));
+            }
+
+            const colName = mainMatch[1];
+            const method = mainMatch[2];
+            const argsStr = mainMatch[3].trim();
+
+            // Safely parse argument objects
+            let args = [];
+            if (argsStr) {
+                try {
+                    // Safe dynamic evaluation on client side to parse Javascript-like objects
+                    const evalFn = new Function(`return [${argsStr}]`);
+                    args = evalFn();
+                } catch (err) {
+                    return Promise.reject(new Error(`Kesalahan parsing argumen JSON: ${err.message}`));
+                }
+            }
+
+            const mockCol = new MockCollection(colName);
+
+            switch (method) {
+                case 'find':
+                    return mockCol.find(args[0] || {}).then(res => {
+                        return {
+                            command: commandStr,
+                            type: 'query',
+                            result: res,
+                            activeCol: colName
+                        };
+                    });
+
+                case 'insertOne':
+                    if (!args[0]) {
+                        return Promise.reject(new Error("insertOne() membutuhkan 1 dokumen objek sebagai argumen"));
+                    }
+                    return mockCol.insertOne(args[0]).then(res => {
+                        return {
+                            command: commandStr,
+                            type: 'write',
+                            result: res,
+                            activeCol: colName,
+                            message: `Berhasil menambahkan 1 dokumen ke koleksi '${colName}'`
+                        };
+                    });
+
+                case 'insertMany':
+                    if (!args[0] || !Array.isArray(args[0])) {
+                        return Promise.reject(new Error("insertMany() membutuhkan array dokumen objek"));
+                    }
+                    return mockCol.insertMany(args[0]).then(res => {
+                        return {
+                            command: commandStr,
+                            type: 'write',
+                            result: res,
+                            activeCol: colName,
+                            message: `Berhasil menambahkan ${res.insertedCount} dokumen ke koleksi '${colName}'`
+                        };
+                    });
+
+                case 'updateOne':
+                    if (!args[0] || !args[1]) {
+                        return Promise.reject(new Error("updateOne() membutuhkan kriteria filter & update objek modifier (misal: $set, $inc)"));
+                    }
+                    return mockCol.updateOne(args[0], args[1]).then(res => {
+                        return {
+                            command: commandStr,
+                            type: 'write',
+                            result: res,
+                            activeCol: colName,
+                            message: `Cocok: ${res.matchedCount}, Terupdate: ${res.modifiedCount} di koleksi '${colName}'`
+                        };
+                    });
+
+                case 'updateMany':
+                    if (!args[0] || !args[1]) {
+                        return Promise.reject(new Error("updateMany() membutuhkan kriteria filter & update objek modifier"));
+                    }
+                    return mockCol.updateMany(args[0], args[1]).then(res => {
+                        return {
+                            command: commandStr,
+                            type: 'write',
+                            result: res,
+                            activeCol: colName,
+                            message: `Cocok: ${res.matchedCount}, Terupdate: ${res.modifiedCount} di koleksi '${colName}'`
+                        };
+                    });
+
+                case 'deleteOne':
+                    if (!args[0]) {
+                        return Promise.reject(new Error("deleteOne() membutuhkan argumen kriteria pencarian"));
+                    }
+                    return mockCol.deleteOne(args[0]).then(res => {
+                        return {
+                            command: commandStr,
+                            type: 'write',
+                            result: res,
+                            activeCol: colName,
+                            message: `Dihapus: ${res.deletedCount} dokumen dari koleksi '${colName}'`
+                        };
+                    });
+
+                case 'deleteMany':
+                    if (!args[0]) {
+                        return Promise.reject(new Error("deleteMany() membutuhkan kriteria pencarian"));
+                    }
+                    return mockCol.deleteMany(args[0]).then(res => {
+                        return {
+                            command: commandStr,
+                            type: 'write',
+                            result: res,
+                            activeCol: colName,
+                            message: `Dihapus: ${res.deletedCount} dokumen dari koleksi '${colName}'`
+                        };
+                    });
+
+                default:
+                    return Promise.reject(new Error(`Metode '${method}' tidak didukung atau belum disimulasikan di simulator.`));
+            }
+        }
+
+        /* ------------------------------------------------------------- */
+        /* INTERFACE & UI RENDERERS CONTROLLER                           */
+        /* ------------------------------------------------------------- */
+
+        function renderCollections() {
+            const container = document.getElementById('collections-list');
+            container.innerHTML = '';
+
+            const cols = Object.keys(database);
+            if (cols.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-500 italic text-center p-3">Koleksi kosong</p>`;
+                return;
+            }
+
+            cols.forEach(name => {
+                const isActive = name === activeCollection;
+                const count = database[name] ? database[name].length : 0;
+
+                const item = document.createElement('div');
+                item.className = `group flex items-center justify-between px-3 py-2 rounded-lg text-xs font-mono cursor-pointer transition border ${
+                    isActive 
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 font-semibold' 
+                    : 'bg-slate-900/40 border-slate-800 hover:bg-slate-800/40 text-slate-400 hover:text-slate-200'
+                }`;
+
+                item.innerHTML = `
+                    <div class="flex items-center gap-2 flex-1 min-w-0" onclick="selectCollection('${name}')">
+                        <span class="text-slate-600 font-sans">#</span>
+                        <span class="truncate">${name}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 ml-2 flex-shrink-0">
+                        <span class="bg-slate-950 text-[10px] text-slate-500 px-1.5 py-0.5 rounded-full border border-slate-800/80">${count}</span>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function selectCollection(name) {
+            activeCollection = name;
+            document.getElementById('current-col-view-name').innerText = name || 'None';
+            
+            renderCollections();
+            renderDocumentsViewer();
+        }
+
+        function setViewMode(mode) {
+            currentViewMode = mode;
+            
+            // Update UI buttons
+            const btnCards = document.getElementById('btn-view-cards');
+            const btnJson = document.getElementById('btn-view-json');
+            const btnCopy = document.getElementById('btn-copy-col-json');
+
+            if (mode === 'cards') {
+                btnCards.className = "px-2.5 py-1 rounded-md text-[11px] font-semibold transition duration-150 bg-emerald-600 text-slate-950 shadow";
+                btnJson.className = "px-2.5 py-1 rounded-md text-[11px] font-semibold transition duration-150 text-slate-400 hover:text-slate-200";
+                btnCopy.classList.add('hidden');
+            } else {
+                btnCards.className = "px-2.5 py-1 rounded-md text-[11px] font-semibold transition duration-150 text-slate-400 hover:text-slate-200";
+                btnJson.className = "px-2.5 py-1 rounded-md text-[11px] font-semibold transition duration-150 bg-emerald-600 text-slate-950 shadow";
+                btnCopy.classList.remove('hidden');
+            }
+
+            renderDocumentsViewer();
+        }
+
+        function renderDocumentsViewer() {
+            const container = document.getElementById('documents-grid-container');
+            container.innerHTML = '';
+
+            if (!activeCollection || !database[activeCollection]) {
+                container.innerHTML = `
+                    <div class="text-center py-10 text-slate-500 text-xs font-mono">
+                        Belum ada data koleksi yang dipilih atau dibuat.
+                    </div>
+                `;
+                document.getElementById('col-view-count').innerText = "0";
+                return;
+            }
+
+            const docs = database[activeCollection];
+            document.getElementById('col-view-count').innerText = docs.length;
+
+            if (docs.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-10 text-slate-500 text-xs font-mono">
+                        // Koleksi '${activeCollection}' kosong. Tambah data menggunakan command db.${activeCollection}.insertOne({...})
+                    </div>
+                `;
+                return;
+            }
+
+            if (currentViewMode === 'cards') {
+                container.classList.remove('flex', 'flex-col');
+                container.classList.add('space-y-3');
+                
+                docs.forEach(doc => {
+                    const card = document.createElement('div');
+                    card.className = "bg-slate-900 border border-slate-800/80 rounded-xl p-4 font-mono text-xs relative group hover:border-slate-700/80 transition shadow-inner";
+                    
+                    // Formatted dynamic nested JSON tree representation
+                    const viewMarkup = generateJSONPreview(doc);
+
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between mb-2 pb-2 border-b border-slate-800/60 flex-shrink-0">
+                            <span class="text-[10px] text-amber-500 font-bold">_id: "${doc._id}"</span>
+                            <div class="flex items-center gap-2">
+                                <button onclick="copyDocumentJSON('${doc._id}')" class="text-[10px] bg-slate-950 hover:bg-slate-850 hover:text-emerald-400 text-slate-400 px-2 py-0.5 rounded border border-slate-800/80 transition flex items-center gap-1">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                                    Copy
+                                </button>
+                                <span class="text-[9px] bg-slate-950 px-2 py-0.5 rounded border border-slate-800 text-slate-500 uppercase">Doc</span>
+                            </div>
+                        </div>
+                        <div class="space-y-1 overflow-x-auto">
+                            ${viewMarkup}
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            } else {
+                // Render entire collection as a single beautiful JSON array
+                container.classList.remove('space-y-3');
+                container.classList.add('flex', 'flex-col');
+                
+                const jsonCard = document.createElement('div');
+                jsonCard.className = "bg-slate-900 border border-slate-800/80 rounded-xl p-5 font-mono text-xs overflow-auto flex-1 shadow-inner";
+                
+                const arrayMarkup = generateJSONPreview(docs);
+                jsonCard.innerHTML = `
+                    <div class="space-y-1 leading-relaxed">
+                        ${arrayMarkup}
+                    </div>
+                `;
+                container.appendChild(jsonCard);
+            }
+        }
+
+        /* ------------------------------------------------------------- */
+        /* COPY & DOWNLOAD EXPORT UTILITIES                              */
+        /* ------------------------------------------------------------- */
+
+        function copyCollectionJSON() {
+            const rawJson = JSON.stringify(database[activeCollection] || [], null, 4);
+            const textarea = document.createElement('textarea');
+            textarea.value = rawJson;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast("JSON seluruh koleksi disalin ke clipboard!", "success");
+            } catch (err) {
+                showToast("Gagal menyalin JSON", "error");
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function copyDocumentJSON(id) {
+            const doc = database[activeCollection].find(d => d._id === id);
+            if (!doc) return;
+            const rawJson = JSON.stringify(doc, null, 4);
+            const textarea = document.createElement('textarea');
+            textarea.value = rawJson;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast("Dokumen disalin sebagai JSON!", "success");
+            } catch (err) {
+                showToast("Gagal menyalin dokumen", "error");
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // Generic Download Function
+        function downloadJSONFile(data, filename) {
+            const jsonStr = JSON.stringify(data, null, 4);
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Download currently loaded collection JSON
+        function downloadCollectionJSON() {
+            if (!activeCollection || !database[activeCollection]) {
+                showToast("Tidak ada koleksi aktif yang dapat diunduh!", "error");
+                return;
+            }
+            const docs = database[activeCollection];
+            if (docs.length === 0) {
+                showToast("Koleksi data kosong!", "error");
+                return;
+            }
+            downloadJSONFile(docs, `${activeCollection}.json`);
+            showToast(`Koleksi '${activeCollection}' berhasil diunduh!`, "success");
+        }
+
+        // Export Entire Database State JSON
+        function downloadDatabaseBackup() {
+            if (Object.keys(database).length === 0) {
+                showToast("Database kosong!", "error");
+                return;
+            }
+            downloadJSONFile(database, 'mongodb_local_db_backup.json');
+            showToast("Backup seluruh database berhasil diunduh!", "success");
+        }
+
+        // Beautiful formatted color-coded JSON markup generator
+        function generateJSONPreview(obj, indent = 0) {
+            let html = '';
+            const padding = ' '.repeat(indent * 4);
+            
+            if (obj === null) return `<span class="text-gray-500">null</span>`;
+            if (typeof obj === 'undefined') return `<span class="text-gray-500">undefined</span>`;
+            
+            if (Array.isArray(obj)) {
+                if (obj.length === 0) return `<span class="text-slate-400">[]</span>`;
+                html += `<span class="text-slate-400">[</span>\n`;
+                obj.forEach((item, index) => {
+                    html += `${padding}    ${generateJSONPreview(item, indent + 1)}${index < obj.length - 1 ? '<span class="text-slate-500">,</span>' : ''}\n`;
+                });
+                html += `${padding}<span class="text-slate-400">]</span>`;
+            } 
+            else if (typeof obj === 'object') {
+                const keys = Object.keys(obj);
+                if (keys.length === 0) return `<span class="text-slate-400">{}</span>`;
+                
+                html += `<span class="text-slate-400">{</span>\n`;
+                keys.forEach((key, index) => {
+                    const val = obj[key];
+                    let keyColor = "text-indigo-400";
+                    if (key === '_id') keyColor = "text-amber-500 font-semibold";
+                    
+                    html += `${padding}    <span class="${keyColor}">"${key}"</span><span class="text-slate-500">:</span> ${generateJSONPreview(val, indent + 1)}${index < keys.length - 1 ? '<span class="text-slate-500">,</span>' : ''}\n`;
+                });
+                html += `${padding}<span class="text-slate-400">}</span>`;
+            } 
+            else if (typeof obj === 'string') {
+                html += `<span class="text-emerald-400">"${obj}"</span>`;
+            } 
+            else if (typeof obj === 'number') {
+                html += `<span class="text-blue-400 font-medium">${obj}</span>`;
+            } 
+            else if (typeof obj === 'boolean') {
+                html += `<span class="text-purple-400 font-bold">${obj}</span>`;
+            }
+
+            return html;
+        }
+
+        /* ------------------------------------------------------------- */
+        /* INTERACTIVE TERMINAL ACTION LOGIC                             */
+        /* ------------------------------------------------------------- */
+
+        function copyToShellInput(commandText) {
+            const input = document.getElementById('terminal-input');
+            input.value = commandText;
+            input.focus();
+            showToast("Perintah disalin ke input shell!", "info");
+        }
+
+        function executeShellFromInput() {
+            const input = document.getElementById('terminal-input');
+            const command = input.value.trim();
+            if (!command) return;
+
+            // Log command into terminal history
+            logToTerminalHistory(`local_db&gt; ${command}`, 'prompt');
+            
+            // Execute command
+            parseAndExecute(command)
+                .then(response => {
+                    if (response.type === 'query') {
+                        // For find requests, print the JSON results
+                        logToTerminalHistory(JSON.stringify(response.result, null, 2), 'response-success');
+                    } else if (response.type === 'write') {
+                        // Show output logs
+                        logToTerminalHistory(`Acknowledged: true\nResult: ${response.message}\n${JSON.stringify(response.result, null, 2)}`, 'response-write');
+                    } else if (response.type === 'meta') {
+                        logToTerminalHistory(response.message, 'response-write');
+                    } else {
+                        logToTerminalHistory(response.message, 'response-success');
+                    }
+
+                    // Sync UI views
+                    if (response.activeCol) {
+                        activeCollection = response.activeCol;
+                    }
+                    
+                    renderCollections();
+                    renderDocumentsViewer();
+                    showToast("Perintah dieksekusi!", "success");
+                })
+                .catch(err => {
+                    logToTerminalHistory(`MongoServerError: ${err.message}`, 'response-error');
+                    showToast(err.message, "error");
+                });
+
+            // Reset Input value
+            input.value = '';
+            
+            // Autoscroll terminal history
+            const history = document.getElementById('terminal-history');
+            setTimeout(() => {
+                history.scrollTop = history.scrollHeight;
+            }, 50);
+        }
+
+        function logToTerminalHistory(text, type) {
+            const history = document.getElementById('terminal-history');
+            const el = document.createElement('div');
+            el.className = "whitespace-pre-wrap leading-relaxed";
+
+            if (type === 'prompt') {
+                el.className += " text-slate-300 font-semibold border-t border-slate-800/80 pt-2 mt-2";
+            } else if (type === 'response-success') {
+                el.className += " text-emerald-400 pl-4";
+            } else if (type === 'response-write') {
+                el.className += " text-cyan-400 pl-4 font-semibold";
+            } else if (type === 'response-error') {
+                el.className += " text-rose-500 pl-4 font-bold";
+            } else {
+                el.className += " text-slate-400 pl-4";
+            }
+
+            el.innerText = text;
+            history.appendChild(el);
+            history.scrollTop = history.scrollHeight;
+        }
+
+        function clearTerminalLogs() {
+            document.getElementById('terminal-history').innerHTML = `<div class="text-slate-500">// Terminal dibersihkan. Siap menerima perintah baru.</div>`;
+        }
+
+        /* Toast system helper */
+        function showToast(message, type = "success") {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `flex items-center gap-2.5 px-4 py-3 rounded-lg border text-xs shadow-xl transition transform translate-y-2 opacity-0 duration-300 ${
+                type === 'success' ? 'bg-emerald-950 border-emerald-500/30 text-emerald-300' :
+                type === 'error' ? 'bg-rose-950 border-rose-500/30 text-rose-300' :
+                'bg-slate-900 border-slate-800 text-slate-300'
+            }`;
+
+            let icon = '';
+            if (type === 'success') {
+                icon = `<svg class="w-4 h-4 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+            } else if (type === 'error') {
+                icon = `<svg class="w-4 h-4 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`;
+            } else {
+                icon = `<svg class="w-4 h-4 text-blue-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+            }
+
+            toast.innerHTML = `${icon}<span class="font-medium">${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-1');
+                setTimeout(() => { toast.remove(); }, 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
